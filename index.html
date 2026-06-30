@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6c5ce7" />
+  <title>Star Learner — My Learning Adventure</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌟</text></svg>" />
+</head>
+<body>
+  <div id="app">
+    <!-- Screens are rendered here by app.js -->
+  </div>
+
+  <!-- Floating reward animation layer -->
+  <div id="fx-layer" aria-hidden="true"></div>
+
+  <!-- Supabase client (cloud sync + login), vendored locally so the app has
+       no external runtime dependency. Loaded before our config/app. -->
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
