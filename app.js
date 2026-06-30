@@ -309,6 +309,18 @@
   /* ------------------------ Profiles loading ----------------------- */
   function afterLogin(user) {
     clear();
+    APP.appendChild(el('<div class="card center"><div style="font-size:2.4rem">🌟</div><p class="muted">Loading…</p></div>'));
+    // Admins get the admin dashboard; everyone else goes to the normal
+    // parent/child flow. If the check fails for any reason, fall back to the
+    // normal flow so a hiccup never locks a parent out.
+    sb.rpc("is_admin").then(function (res) {
+      if (res && !res.error && res.data === true) screenAdmin();
+      else loadProfiles();
+    }).catch(function () { loadProfiles(); });
+  }
+
+  function loadProfiles() {
+    clear();
     APP.appendChild(el('<div class="card center"><div style="font-size:2.4rem">📚</div><p class="muted">Loading profiles…</p></div>'));
     sb.from("child_profiles").select("id,name,avatar,state").order("created_at", { ascending: true })
       .then(function (res) {
@@ -321,6 +333,83 @@
         // offline: try any cached profile
         screenAddChild(true);
       });
+  }
+
+  /* ---------------------------- Admin view ------------------------- */
+  function screenAdmin() {
+    clear();
+    APP.appendChild(el(
+      '<div class="topbar">' +
+        '<div class="who"><span class="avatar">🛡️</span><span>Admin Dashboard</span></div>' +
+        '<div class="star-counter">👑</div>' +
+      '</div>'
+    ));
+    var card = el(
+      '<div class="card">' +
+        '<h2>🛡️ Admin — All Families</h2>' +
+        '<p class="muted">Every parent account and how their children are doing. Read-only overview.</p>' +
+        '<div class="row" style="margin-top:8px">' +
+          '<button class="btn blue" id="refreshBtn">Refresh 🔄</button>' +
+          '<button class="btn ghost" id="myAreaBtn">My learning area 🎮</button>' +
+          '<button class="btn pink" id="signoutBtn">Sign out</button>' +
+        '</div>' +
+        '<div id="adminBody" style="margin-top:14px"><p class="muted">Loading…</p></div>' +
+      '</div>'
+    );
+    APP.appendChild(card);
+    card.querySelector("#refreshBtn").onclick = screenAdmin;
+    card.querySelector("#myAreaBtn").onclick = loadProfiles;
+    card.querySelector("#signoutBtn").onclick = doSignOut;
+
+    var body = card.querySelector("#adminBody");
+    sb.rpc("admin_overview").then(function (res) {
+      if (res.error) {
+        body.innerHTML = '<p class="feedback try">Could not load admin data: ' + esc(res.error.message) + '</p>';
+        return;
+      }
+      renderAdmin(body, res.data || []);
+    }).catch(function () {
+      body.innerHTML = '<p class="feedback try">Network problem loading admin data.</p>';
+    });
+  }
+
+  function renderAdmin(body, families) {
+    body.innerHTML = "";
+    var totalKids = families.reduce(function (n, f) {
+      return n + ((f.children && f.children.length) || 0);
+    }, 0);
+    body.appendChild(el('<div class="stat-row"><span>👨‍👩‍👧 Parent accounts</span><span class="pill">' + families.length + '</span></div>'));
+    body.appendChild(el('<div class="stat-row"><span>🧒 Child profiles</span><span class="pill">' + totalKids + '</span></div>'));
+
+    if (!families.length) {
+      body.appendChild(el('<p class="muted" style="margin-top:10px">No accounts yet.</p>'));
+      return;
+    }
+    families.forEach(function (f) {
+      var kids = f.children || [];
+      var fam = el(
+        '<div class="card" style="margin-top:12px;background:#faf9ff">' +
+          '<h3 style="margin:0 0 2px">📧 ' + esc(f.email || "(no email)") + '</h3>' +
+          '<p class="muted" style="font-size:0.8rem;margin:0 0 8px">' +
+            kids.length + ' child' + (kids.length === 1 ? "" : "ren") + '</p>' +
+          '<div class="adminKids"></div>' +
+        '</div>'
+      );
+      var kwrap = fam.querySelector(".adminKids");
+      if (!kids.length) {
+        kwrap.appendChild(el('<p class="muted" style="font-size:0.85rem">No children yet.</p>'));
+      } else {
+        kids.forEach(function (c) {
+          kwrap.appendChild(el(
+            '<div class="stat-row">' +
+              '<span>' + esc(c.avatar || "🦊") + ' ' + esc(c.name) + '</span>' +
+              '<span class="pill">⭐ ' + (c.stars || 0) + ' · 📚 ' + (c.totalLessons || 0) + ' · 🔥 ' + (c.streak || 0) + '</span>' +
+            '</div>'
+          ));
+        });
+      }
+      body.appendChild(fam);
+    });
   }
 
   function selectProfile(row) {
